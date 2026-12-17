@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Screen Recording Tool</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1c2430;--mute:#5d6b7c;--line:#dde2e9;--accent:#0b5cad;--rec:#c62828;--ok:#1b7f3b}
+@media (prefers-color-scheme:dark){:root{--bg:#12161c;--card:#1b222b;--ink:#e8edf3;--mute:#9aa8b8;--line:#2d3744;--accent:#5aa7ff;--rec:#ff6b6b;--ok:#5fd38a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:720px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:1.5rem;margin:0 0 4px}
+.sub{color:var(--mute);margin:0 0 20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
+.card h2{font-size:1rem;margin:0 0 10px}
+label{display:block;font-weight:600;font-size:.9rem;margin:10px 0 4px}
+input[type=text]{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+button{font:inherit;border:0;border-radius:10px;padding:12px 20px;cursor:pointer;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+.primary{background:var(--accent);color:#fff}
+.stop{background:var(--rec);color:#fff}
+.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+ol.steps{margin:0;padding-left:20px}
+ol.steps li{margin:4px 0}
+.check li{list-style:none;margin:6px 0}
+.check{padding:0;margin:0}
+.check label{display:flex;gap:8px;align-items:flex-start;font-weight:400;margin:0}
+.timer{font-variant-numeric:tabular-nums;font-size:2rem;font-weight:700}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--rec);margin-right:8px;animation:p 1s infinite}
+@keyframes p{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.dot{animation:none}}
+.meter{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:8px}
+.meter>i{display:block;height:100%;width:0;background:var(--ok);transition:width .08s}
+.msg{padding:10px 12px;border-radius:8px;margin-top:12px;font-size:.92rem}
+.warn{background:#fff4d6;color:#5a4300}
+.err{background:#fde3e3;color:#7a1414}
+@media (prefers-color-scheme:dark){.warn{background:#3b3216;color:#f2dc99}.err{background:#3d1b1b;color:#f4b4b4}}
+video{width:100%;border-radius:8px;background:#000;margin-top:10px}
+[hidden]{display:none!important}
+.small{font-size:.85rem;color:var(--mute)}
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">Screen Recording Tool</h1>
+  <p class="sub">Record your screen and your voice, then save the video to your computer. Nothing is uploaded anywhere.</p>
+
+  <div id="unsupported" class="msg err" hidden>This browser can't record the screen. Please use the latest Chrome or Edge on a laptop or desktop. Phones and tablets won't work.</div>
+
+  <section class="card" id="setup">
+    <h2>1. Get ready</h2>
+    <label for="who">Your name</label>
+    <input id="who" type="text" placeholder="First Last" autocomplete="name">
+    <label for="what">Assignment name</label>
+    <input id="what" type="text" placeholder="Lab 3 Walkthrough">
+    <p class="small" id="fname">File will be saved as: walkthrough.mp4</p>
+
+    <div id="checkwrap" hidden style="margin-top:14px">
+      <h2>Your video must show</h2>
+      <ul class="check" id="check"></ul>
+    </div>
+
+    <div style="margin-top:14px">
+      <h2>2. Record</h2>
+      <ol class="steps">
+        <li>Open the apps or windows you plan to show.</li>
+        <li>Click <b>Start recording</b> below and choose the screen or window to share.</li>
+        <li>Talk through what you are doing as you go.</li>
+        <li>When finished, click <b>Stop</b> and then <b>Save video</b>.</li>
+      </ol>
+      <label class="small" style="font-weight:400;margin-top:12px"><input type="checkbox" id="sysaudio" checked> Also capture computer sound, if the browser offers it</label>
+      <div class="row" style="margin-top:12px">
+        <button class="primary" id="start">Start recording</button>
+      </div>
+      <p class="small">Tip: share a different window or your whole screen. Sharing this recorder tab will just record the recorder.</p>
+    </div>
+  </section>
+
+  <section class="card" id="live" hidden>
+    <div class="row" style="justify-content:space-between">
+      <div><span class="dot"></span><span class="timer" id="timer">00:00</span> <span id="state" class="small">Recording</span></div>
+      <div class="row">
+        <button class="ghost" id="pause">Pause</button>
+        <button class="stop" id="stop">Stop</button>
+      </div>
+    </div>
+    <div class="small" style="margin-top:10px">Microphone level (should move when you talk)</div>
+    <div class="meter"><i id="lvl"></i></div>
+  </section>
+
+  <section class="card" id="done" hidden>
+    <h2>3. Review and save</h2>
+    <video id="preview" controls playsinline></video>
+    <div class="row" style="margin-top:12px">
+      <button class="primary" id="save">Save video</button>
+      <button class="ghost" id="again">Record again</button>
+    </div>
+    <div id="fmtnote" class="msg warn" hidden></div>
+    <p class="small">Next: upload the saved file to your assignment in Canvas. Play it once first to confirm you can hear yourself.</p>
+  </section>
+
+  <div id="error" class="msg err" hidden></div>
+</main>
+
+<script>
+(function(){
+  var $=function(i){return document.getElementById(i)};
+  var q=new URLSearchParams(location.search);
+
+  // Instructor options via link: ?title=Lab%203&checklist=Show%20login|Explain%20the%20config|Run%20the%20command
+  if(q.get('title')){ $('title').textContent=q.get('title'); document.title=q.get('title'); }
+  if(q.get('assignment')) $('what').value=q.get('assignment');
+  var items=(q.get('checklist')||'').split('|').map(function(s){return s.trim()}).filter(Boolean);
+  if(items.length){
+    $('checkwrap').hidden=false;
+    items.forEach(function(t,i){
+      var li=document.createElement('li'), lb=document.createElement('label'), cb=document.createElement('input');
+      cb.type='checkbox'; cb.id='c'+i;
+      lb.appendChild(cb); lb.appendChild(document.createTextNode(' '+t)); li.appendChild(lb); $('check').appendChild(li);
+    });
+  }
+
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia||!window.MediaRecorder){
+    $('unsupported').hidden=false; $('start').disabled=true;
+  }
+
+  function clean(s){return s.trim().replace(/[^A-Za-z0-9 _-]/g,'').replace(/\s+/g,'-')}
+  function fileBase(){
+    var a=clean($('who').value), b=clean($('what').value);
+    return [a,b].filter(Boolean).join('_')||'walkthrough';
+  }
+  function updName(){ $('fname').textContent='File will be saved as: '+fileBase()+'.'+(ext||'mp4'); }
+  var ext='mp4';
+  $('who').addEventListener('input',updName); $('what').addEventListener('input',updName);
+  updName();
+
+  function pickMime(){
+    var list=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+    for(var i=0;i<list.length;i++){ if(MediaRecorder.isTypeSupported(list[i])) return list[i]; }
+    return '';
+  }
+
+  var rec,chunks=[],streams=[],ctx,raf,t0,paused=false,elapsed=0,tick,blob,url,mime;
+
+  function showErr(m){ $('error').textContent=m; $('error').hidden=false; }
+  function fmt(s){var m=Math.floor(s/60),r=Math.floor(s%60);return (m<10?'0':'')+m+':'+(r<10?'0':'')+r}
+  function cleanup(){
+    cancelAnimationFrame(raf); clearInterval(tick);
+    streams.forEach(function(s){s.getTracks().forEach(function(t){t.stop()})}); streams=[];
+    if(ctx){ try{ctx.close()}catch(e){} ctx=null; }
+    $('lvl').style.width='0';
+  }
+
+  $('start').addEventListener('click',async function(){
+    $('error').hidden=true;
+    try{
+      var screen=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:15},audio:$('sysaudio').checked});
+      var mic;
+      try{ mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}); }
+      catch(e){ screen.getTracks().forEach(function(t){t.stop()}); showErr('Could not use your microphone. Click the lock icon in the address bar, allow the microphone, and try again.'); return; }
+      streams=[screen,mic];
+
+      ctx=new (window.AudioContext||window.webkitAudioContext)();
+      var dest=ctx.createMediaStreamDestination();
+      var micSrc=ctx.createMediaStreamSource(mic);
+      var an=ctx.createAnalyser(); an.fftSize=256;
+      micSrc.connect(an); micSrc.connect(dest);
+      if(screen.getAudioTracks().length){ ctx.createMediaStreamSource(new MediaStream(screen.getAudioTracks())).connect(dest); }
+
+      var out=new MediaStream(screen.getVideoTracks().concat(dest.stream.getAudioTracks()));
+      mime=pickMime();
+      rec=new MediaRecorder(out,mime?{mimeType:mime,videoBitsPerSecond:1500000,audioBitsPerSecond:96000}:undefined);
+      ext=(rec.mimeType||mime||'').indexOf('mp4')>-1?'mp4':'webm';
+      chunks=[]; elapsed=0; paused=false;
+      rec.ondataavailable=function(e){ if(e.data&&e.data.size) chunks.push(e.data); };
+      rec.onstop=finish;
+      screen.getVideoTracks()[0].addEventListener('ended',function(){ if(rec&&rec.state!=='inactive') rec.stop(); });
+      rec.start(1000);
+
+      t0=Date.now();
+      tick=setInterval(function(){ if(!paused){ $('timer').textContent=fmt(elapsed+(Date.now()-t0)/1000); } },250);
+      var buf=new Uint8Array(an.frequencyBinCount);
+      (function loop(){ an.getByteTimeDomainData(buf); var peak=0; for(var i=0;i<buf.length;i++){peak=Math.max(peak,Math.abs(buf[i]-128));} $('lvl').style.width=Math.min(100,peak/128*160)+'%'; raf=requestAnimationFrame(loop); })();
+
+      $('setup').hidden=true; $('done').hidden=true; $('live').hidden=false;
+      $('pause').textContent='Pause'; $('state').textContent='Recording';
+    }catch(e){
+      cleanup();
+      if(e&&e.name==='NotAllowedError') showErr('Screen sharing was cancelled. Click Start recording and choose a screen or window.');
+      else showErr('Could not start recording: '+(e&&e.message?e.message:e));
+    }
+  });
+
+  $('pause').addEventListener('click',function(){
+    if(!rec) return;
+    if(!paused){ rec.pause(); paused=true; elapsed+=(Date.now()-t0)/1000; $('pause').textContent='Resume'; $('state').textContent='Paused'; }
+    else{ rec.resume(); paused=false; t0=Date.now(); $('pause').textContent='Pause'; $('state').textContent='Recording'; }
+  });
+  $('stop').addEventListener('click',function(){ if(rec&&rec.state!=='inactive') rec.stop(); });
+
+  function finish(){
+    cleanup();
+    blob=new Blob(chunks,{type:(rec.mimeType||mime||'video/webm').split(';')[0]});
+    if(url) URL.revokeObjectURL(url);
+    url=URL.createObjectURL(blob);
+    $('preview').src=url;
+    $('live').hidden=true; $('done').hidden=false;
+    if(ext!=='mp4'){
+      $('fmtnote').hidden=false;
+      $('fmtnote').textContent='This browser saved a .webm file instead of .mp4. Canvas usually accepts it, but if your instructor requires MP4, record again in Chrome or Edge.';
+    } else { $('fmtnote').hidden=true; }
+    updName();
+  }
+
+  $('save').addEventListener('click',function(){
+    var a=document.createElement('a'); a.href=url; a.download=fileBase()+'.'+ext;
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+  $('again').addEventListener('click',function(){
+    if(url){URL.revokeObjectURL(url); url=null;}
+    $('preview').removeAttribute('src'); $('done').hidden=true; $('setup').hidden=false;
+  });
+  window.addEventListener('beforeunload',function(e){ if(rec&&rec.state!=='inactive'||(blob&&!$('done').hidden)){ e.preventDefault(); e.returnValue=''; } });
+})();
+</script>
+</body>
+</html>
