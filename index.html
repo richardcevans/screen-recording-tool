@@ -90,8 +90,12 @@ summary{cursor:pointer;font-weight:600}
     <p class="small" id="fname">File will be saved as: walkthrough.mp4</p>
     <p class="small" id="mins" hidden></p>
 
+    <div class="msg err" role="note" style="margin-top:14px">
+      <b>Never record passwords, sign-in codes, student records, financial information, or other private information.</b> Your instructor will never ask you to show a password. This warning is part of the tool and cannot be changed by a link.
+    </div>
+
     <div id="checkwrap" hidden style="margin-top:14px">
-      <h2>Your video must show</h2>
+      <h2>Your video must show <span class="small" style="font-weight:400">(from your instructor)</span></h2>
       <ul class="check" id="check"></ul>
     </div>
 
@@ -123,6 +127,7 @@ summary{cursor:pointer;font-weight:600}
     <div class="row">
       <button class="ghost" id="mictest">Test microphone</button>
       <span class="small" id="micstatus">Click, allow the microphone, and say something.</span>
+      <span class="small" id="micon" hidden><span class="dot"></span>Microphone on</span>
     </div>
     <div id="micwrap" hidden>
       <label for="micsel">Microphone</label>
@@ -271,6 +276,9 @@ summary{cursor:pointer;font-weight:600}
     $('unsupported').textContent='This tool must be opened in its own browser tab. Open the link directly, not inside another page.';
     $('unsupported').hidden=false; $('start').disabled=true; $('mictest').disabled=true;
   }
+  // While a permission prompt is open, block other requests so they can't overlap.
+  var canRecord=!$('start').disabled, canTest=!$('mictest').disabled;
+  function setBusy(b){ $('start').disabled=b||!canRecord; $('mictest').disabled=b||!canTest; $('micsel').disabled=b; }
 
   var ext='mp4';
   // Keep letters (including accented ones like é or ñ), digits, space, _ and -. Drop everything else.
@@ -329,19 +337,26 @@ summary{cursor:pointer;font-weight:600}
     backup=null; bkClear(); $('recover').hidden=true;
   });
 
+  var testTimer=0;
   function stopTest(){
+    clearTimeout(testTimer);
     cancelAnimationFrame(testRaf);
     if(testStream){ testStream.getTracks().forEach(function(t){t.stop()}); testStream=null; }
     if(testCtx){ try{testCtx.close()}catch(e){} testCtx=null; }
     $('testlvl').style.width='0';
+    $('micon').hidden=true; $('mictest').textContent='Test microphone';
   }
   function meterLoop(an,el,setRaf){
     var buf=new Uint8Array(an.frequencyBinCount);
     (function loop(){ an.getByteTimeDomainData(buf); var peak=0; for(var i=0;i<buf.length;i++){peak=Math.max(peak,Math.abs(buf[i]-128));} el.style.width=Math.min(100,peak/128*160)+'%'; setRaf(requestAnimationFrame(loop)); })();
   }
 
-  $('mictest').addEventListener('click',async function(){
-    $('error').hidden=true; stopTest();
+  $('mictest').addEventListener('click',function(){
+    if(testStream){ stopTest(); $('micstatus').textContent='Test stopped. Your microphone is off.'; return; }
+    startTest();
+  });
+  async function startTest(){
+    $('error').hidden=true; stopTest(); setBusy(true);
     try{
       var c={echoCancellation:true,noiseSuppression:true};
       if($('micsel').value) c.deviceId={exact:$('micsel').value};
@@ -355,13 +370,17 @@ summary{cursor:pointer;font-weight:600}
       var an=testCtx.createAnalyser(); an.fftSize=256;
       testCtx.createMediaStreamSource(testStream).connect(an);
       meterLoop(an,$('testlvl'),function(r){testRaf=r});
-      $('micstatus').textContent='Say something. If the bar moves, your mic works.';
+      $('micstatus').textContent='Say something. If the bar moves, your mic works. The test stops by itself after 15 seconds.';
+      $('micon').hidden=false; $('mictest').textContent='Stop test';
+      testTimer=setTimeout(function(){ stopTest(); $('micstatus').textContent='Test finished. Your microphone is off.'; },15000);
     }catch(e){
+      stopTest();
       $('micstatus').textContent='';
       showErr('Could not use your microphone. Click the lock icon in the address bar, allow the microphone, and try again.');
-    }
-  });
-  $('micsel').addEventListener('change',function(){ $('mictest').click(); });
+    }finally{ setBusy(false); }
+  }
+  $('micsel').addEventListener('change',startTest);
+  window.addEventListener('pagehide',function(){ stopTest(); cleanup(); });
 
   function cleanup(){
     cancelAnimationFrame(raf); clearInterval(tick);
@@ -385,8 +404,11 @@ summary{cursor:pointer;font-weight:600}
     stopTest();
     var screen,mic;
     try{
-      screen=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:15},audio:$('sysaudio').checked});
+      setBusy(true);
+      // Hint the browser to open on the Window tab and hide this tab from the list (Chrome and Edge).
+      screen=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:15,displaySurface:'window'},audio:$('sysaudio').checked,selfBrowserSurface:'exclude'});
     }catch(e){
+      setBusy(false);
       if(e&&e.name==='NotAllowedError') showErr('Screen sharing was cancelled. Click Start recording and choose a window to share.');
       else showErr('Could not start screen sharing: '+(e&&e.message?e.message:e));
       return;
@@ -396,10 +418,12 @@ summary{cursor:pointer;font-weight:600}
       if($('micsel').value) c.deviceId={exact:$('micsel').value};
       mic=await navigator.mediaDevices.getUserMedia({audio:c});
     }catch(e){
+      setBusy(false);
       screen.getTracks().forEach(function(t){t.stop()});
       showErr('Could not use your microphone. Click the lock icon in the address bar, allow the microphone, and try again.');
       return;
     }
+    setBusy(false);
     try{
       streams=[screen,mic];
       var AC=window.AudioContext||window.webkitAudioContext;
@@ -425,7 +449,14 @@ summary{cursor:pointer;font-weight:600}
       await bkStart({started:Date.now(),type:rec.mimeType||mime||'video/webm',ext:ext,first:$('first').value,last:$('last').value,what:$('what').value});
       chunks=[]; bytes=0; elapsed=0; paused=false; userStopped=false;
       rec.ondataavailable=function(e){ if(e.data&&e.data.size){ chunks.push(e.data); bkAdd(e.data); bytes+=e.data.size; $('size').textContent=mb(bytes); } };
+      finished=false;
       rec.onstop=finish;
+      rec.onerror=function(ev){
+        // Keep whatever was captured. Stop the recorder, and if it never reports back, finish anyway.
+        try{ if(rec.state!=='inactive') rec.stop(); }catch(e){}
+        setTimeout(function(){ if(!finished) finish(); },1500);
+        showErr('The recording hit an error and stopped early. Everything captured so far was kept below. ('+((ev&&ev.error&&ev.error.name)||'unknown error')+')');
+      };
       screen.getVideoTracks()[0].addEventListener('ended',function(){ if(rec&&rec.state!=='inactive') rec.stop(); });
 
       $('setup').hidden=true; $('done').hidden=true; $('live').hidden=false;
@@ -453,7 +484,9 @@ summary{cursor:pointer;font-weight:600}
   });
   $('stop').addEventListener('click',function(){ userStopped=true; if(rec&&rec.state!=='inactive') rec.stop(); else { cleanup(); $('live').hidden=true; $('setup').hidden=false; } });
 
+  var finished=true;
   function finish(){
+    if(finished) return; finished=true;
     var total=elapsed+(paused?0:(Date.now()-t0)/1000);
     cleanup();
     if(!chunks.length){ $('live').hidden=true; $('setup').hidden=false; showErr('Nothing was recorded. Please try again.'); return; }
@@ -489,6 +522,7 @@ summary{cursor:pointer;font-weight:600}
   }
   $('save').addEventListener('click',doSave);
   $('again').addEventListener('click',function(){
+    if(!confirm(saved?'Start a new recording? Make sure your saved video plays first.':'This video is not saved yet. Delete it and record again?')) return;
     if(url){URL.revokeObjectURL(url); url=null;}
     blob=null; chunks=[];
     $('preview').removeAttribute('src'); $('done').hidden=true; $('setup').hidden=false;
