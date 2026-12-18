@@ -32,3 +32,15 @@ index.html?title=Lab%203&assignment=Lab%203%20Walkthrough&checklist=Show%20login
 - Chrome and Edge save an MP4. Firefox saves WebM, and the tool tells the student when that happens.
 - Phones and tablets are not supported.
 - Everything runs in the browser. No data leaves the student's computer.
+
+## Privacy
+
+This tool does not use cookies, analytics, trackers, or advertising, and it does not collect, store, or send any data. The page blocks itself from making network connections with a Content-Security-Policy, which you can read in the page source. The page is hosted on GitHub Pages, which, like any web host, may keep standard server logs that this tool cannot see or control.
+
+## Optional link settings
+
+`minutes` shows a suggested video length, for example `index.html?minutes=5`.
+
+## License
+
+MIT. See LICENSE.
