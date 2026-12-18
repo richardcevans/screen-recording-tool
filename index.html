@@ -70,8 +70,12 @@ summary{cursor:pointer;font-weight:600}
 
   <section class="card" id="setup">
     <h2>1. Get ready</h2>
-    <label for="who">Your name</label>
-    <input id="who" type="text" placeholder="First Last" autocomplete="name">
+    <div class="row" style="align-items:flex-start">
+      <div style="flex:1;min-width:140px"><label for="first">First name</label>
+      <input id="first" type="text" placeholder="Maria" autocomplete="given-name" required></div>
+      <div style="flex:1;min-width:140px"><label for="last">Last name</label>
+      <input id="last" type="text" placeholder="Garcia" autocomplete="family-name" required></div>
+    </div>
     <label for="what">Assignment name</label>
     <input id="what" type="text" placeholder="Lab 3 Walkthrough">
     <p class="small" id="fname">File will be saved as: walkthrough.mp4</p>
@@ -173,6 +177,7 @@ summary{cursor:pointer;font-weight:600}
   if(qTitle){ $('title').textContent=qTitle; document.title=qTitle; }
   if(q.get('assignment')) $('what').value=q.get('assignment');
   var suggested=parseFloat(q.get('minutes'))||0;
+  if(suggested>0) suggested=Math.min(120,Math.max(1,Math.round(suggested*2)/2));
   if(suggested>0){ $('mins').hidden=false; $('mins').textContent='Suggested length: about '+suggested+' minute'+(suggested===1?'':'s')+'.'; }
   var items=(q.get('checklist')||'').split('|').map(function(s){return s.trim().slice(0,150)}).filter(Boolean).slice(0,10);
   if(items.length){
@@ -258,10 +263,12 @@ summary{cursor:pointer;font-weight:600}
   }
 
   var ext='mp4';
-  function clean(s){return s.trim().replace(/[^A-Za-z0-9 _-]/g,'').replace(/\s+/g,'-')}
-  function fileBase(){ var a=clean($('who').value), b=clean($('what').value); return [a,b].filter(Boolean).join('_')||'walkthrough'; }
+  // Keep letters (including accented ones like é or ñ), digits, space, _ and -. Drop everything else.
+  function clean(s){return s.normalize('NFC').trim().replace(/[^\p{L}\p{M}\p{N} _-]/gu,'').replace(/\s+/g,'-').slice(0,60)}
+  // FirstLast-Assignment, e.g. MariaGarcia-Lab-3-Walkthrough
+  function fileBase(){ var n=(clean($('first').value)+clean($('last').value)).replace(/-/g,''), b=clean($('what').value); return [n,b].filter(Boolean).join('-')||'walkthrough'; }
   function updName(){ $('fname').textContent='File will be saved as: '+fileBase()+'.'+ext; }
-  $('who').addEventListener('input',updName); $('what').addEventListener('input',updName); updName();
+  ['first','last','what'].forEach(function(id){ $(id).addEventListener('input',updName); }); updName();
 
   function pickMime(){
     var list=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
@@ -324,7 +331,10 @@ summary{cursor:pointer;font-weight:600}
   }
 
   $('start').addEventListener('click',async function(){
-    $('error').hidden=true; stopTest();
+    $('error').hidden=true;
+    var missing=['first','last'].filter(function(id){ return !clean($(id).value); });
+    if(missing.length){ showErr('Please type your first and last name before recording.'); $(missing[0]).focus(); return; }
+    stopTest();
     var screen,mic;
     try{
       screen=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:15},audio:$('sysaudio').checked});
