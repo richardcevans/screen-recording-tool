@@ -59,14 +59,23 @@ summary{cursor:pointer;font-weight:600}
   <p class="sub">Record your screen and your voice, then save the video to your computer.</p>
 
   <div class="msg priv" role="note">
-    <b>Your privacy:</b> This tool runs entirely in your browser. It does not use cookies, analytics, trackers, or advertising. It does not collect, store, or send your name, your recording, or any other data. Your video is created on your computer and saved only where you choose.
+    <b>Your privacy:</b> This tool runs entirely in your browser. It does not use cookies, analytics, trackers, or advertising. It does not collect or send your name, your recording, or any other data. Your video is created on your computer and saved only where you choose. While you record, a backup copy is kept in your browser on this computer so you can get it back if the tab closes. The backup is deleted when you save.
     <details>
       <summary>How can I check that?</summary>
-      <p class="small" style="margin:6px 0 0">The page blocks itself from making any network connection (see the Content-Security-Policy in the page source; right-click and choose View page source). You can also open your browser's developer tools and look at the Network and Application tabs while you use it. After the page loads, you will see no more requests and no stored cookies or data. The page is hosted on GitHub Pages, and like any web host it may keep ordinary server logs of visits, such as IP addresses. This tool cannot see or control those logs.</p>
+      <p class="small" style="margin:6px 0 0">The page blocks itself from making any network connection (see the Content-Security-Policy in the page source; right-click and choose View page source). You can also open your browser's developer tools and look at the Network and Application tabs while you use it. After the page loads, you will see no more requests and no cookies. The only stored data is the temporary recording backup (under IndexedDB), which stays on your computer. The page is hosted on GitHub Pages, and like any web host it may keep ordinary server logs of visits, such as IP addresses. This tool cannot see or control those logs.</p>
     </details>
   </div>
 
   <div id="unsupported" class="msg err" hidden>This browser can't record the screen. Please use the latest Chrome or Edge on a laptop or desktop. Phones and tablets won't work.</div>
+
+  <section class="card" id="recover" hidden>
+    <h2>Recover your last recording</h2>
+    <p class="small" id="recinfo"></p>
+    <div class="row">
+      <button class="primary" id="recbtn">Recover recording</button>
+      <button class="ghost" id="recdiscard">Discard it</button>
+    </div>
+  </section>
 
   <section class="card" id="setup">
     <h2>1. Get ready</h2>
@@ -155,10 +164,11 @@ summary{cursor:pointer;font-weight:600}
       <button class="primary" id="save">Save video</button>
       <button class="ghost" id="again">Record again</button>
     </div>
+    <div id="savedmsg" class="msg priv" role="status" hidden></div>
     <div id="interrupted" class="msg warn" hidden>Sharing stopped, so the recording ended early. Everything captured up to that point is below. Save it now.</div>
     <div id="fmtnote" class="msg warn" hidden></div>
     <p class="small">Next: upload the saved file to your assignment in Canvas. Play it once first and confirm you can hear yourself. If the file is large, check your course's upload limit.</p>
-    <p class="small"><b>Closing this tab deletes the recording</b> if you haven't saved it.</p>
+    <p class="small">The video saves automatically when you click Stop. If the tab closes before that, reopen this page to recover it.</p>
   </section>
 
   <div id="error" class="msg err" role="alert" hidden></div>
@@ -279,7 +289,45 @@ summary{cursor:pointer;font-weight:600}
   function mb(n){return (n/1048576).toFixed(1)+' MB'}
   function showErr(m){ $('error').textContent=m; $('error').hidden=false; }
 
-  var rec,chunks=[],streams=[],ctx,raf,t0,paused=false,elapsed=0,tick,mixCtx,blob,url,mime,bytes=0,userStopped=false,testStream=null,testRaf=0,testCtx=null;
+  var rec,chunks=[],streams=[],ctx,raf,t0,paused=false,elapsed=0,tick,mixCtx,blob,url,mime,bytes=0,userStopped=false,saved=true,testStream=null,testRaf=0,testCtx=null;
+
+  // ---- Crash backup: chunks go to IndexedDB in this browser. Nothing leaves the computer. ----
+  var DB=null;
+  function idbOpen(){ return new Promise(function(res){ try{ var r=indexedDB.open('screen-recorder-backup',1);
+    r.onupgradeneeded=function(){ var d=r.result; d.createObjectStore('chunks',{autoIncrement:true}); d.createObjectStore('meta'); };
+    r.onsuccess=function(){ DB=r.result; res(DB); }; r.onerror=function(){ res(null); };
+  }catch(e){ res(null); } }); }
+  function bkClear(){ return new Promise(function(res){ if(!DB) return res(); try{ var t=DB.transaction(['chunks','meta'],'readwrite');
+    t.objectStore('chunks').clear(); t.objectStore('meta').clear(); t.oncomplete=t.onerror=t.onabort=function(){ res(); };
+  }catch(e){ res(); } }); }
+  function bkStart(info){ return bkClear().then(function(){ if(!DB) return; try{ DB.transaction(['meta'],'readwrite').objectStore('meta').put(info,'cur'); }catch(e){} }); }
+  function bkAdd(b){ if(!DB) return; try{ DB.transaction(['chunks'],'readwrite').objectStore('chunks').add(b); }catch(e){} }
+  function bkLoad(){ return new Promise(function(res){ if(!DB) return res(null); try{ var t=DB.transaction(['chunks','meta'],'readonly'), out={chunks:[],meta:null};
+    t.objectStore('meta').get('cur').onsuccess=function(e){ out.meta=e.target.result||null; };
+    t.objectStore('chunks').getAll().onsuccess=function(e){ out.chunks=e.target.result||[]; };
+    t.oncomplete=function(){ res(out.chunks.length?out:null); }; t.onerror=t.onabort=function(){ res(null); };
+  }catch(e){ res(null); } }); }
+  var backup=null;
+  idbOpen().then(bkLoad).then(function(b){
+    if(!b) return; backup=b; var m=b.meta||{};
+    var when=m.started?new Date(m.started).toLocaleString():'an earlier session';
+    $('recinfo').textContent='A recording from '+when+' was not saved. Recover it now, then save it. Starting a new recording will delete it.';
+    $('recover').hidden=false;
+  });
+  $('recbtn').addEventListener('click',function(){
+    if(!backup) return; var m=backup.meta||{};
+    if(m.first&&!$('first').value) $('first').value=m.first;
+    if(m.last&&!$('last').value) $('last').value=m.last;
+    if(m.what&&!$('what').value) $('what').value=m.what;
+    ext=m.ext||'webm'; mime=m.type||'video/webm';
+    blob=new Blob(backup.chunks,{type:mime.split(';')[0]}); backup=null;
+    $('recover').hidden=true; $('setup').hidden=true; $('error').hidden=true;
+    showResult('Recovered recording, size '+mb(blob.size)+'. The player may show the wrong length, but the file should play.',false);
+  });
+  $('recdiscard').addEventListener('click',function(){
+    if(!confirm('Delete the unsaved recording? This cannot be undone.')) return;
+    backup=null; bkClear(); $('recover').hidden=true;
+  });
 
   function stopTest(){
     cancelAnimationFrame(testRaf);
@@ -373,8 +421,10 @@ summary{cursor:pointer;font-weight:600}
       mime=pickMime();
       rec=new MediaRecorder(out,mime?{mimeType:mime,videoBitsPerSecond:1500000,audioBitsPerSecond:96000}:undefined);
       ext=(rec.mimeType||mime||'').indexOf('mp4')>-1?'mp4':'webm';
+      backup=null; $('recover').hidden=true;
+      await bkStart({started:Date.now(),type:rec.mimeType||mime||'video/webm',ext:ext,first:$('first').value,last:$('last').value,what:$('what').value});
       chunks=[]; bytes=0; elapsed=0; paused=false; userStopped=false;
-      rec.ondataavailable=function(e){ if(e.data&&e.data.size){ chunks.push(e.data); bytes+=e.data.size; $('size').textContent=mb(bytes); } };
+      rec.ondataavailable=function(e){ if(e.data&&e.data.size){ chunks.push(e.data); bkAdd(e.data); bytes+=e.data.size; $('size').textContent=mb(bytes); } };
       rec.onstop=finish;
       screen.getVideoTracks()[0].addEventListener('ended',function(){ if(rec&&rec.state!=='inactive') rec.stop(); });
 
@@ -408,12 +458,19 @@ summary{cursor:pointer;font-weight:600}
     cleanup();
     if(!chunks.length){ $('live').hidden=true; $('setup').hidden=false; showErr('Nothing was recorded. Please try again.'); return; }
     blob=new Blob(chunks,{type:(rec.mimeType||mime||'video/webm').split(';')[0]});
+    showResult('Length about '+fmt(total)+', size '+mb(blob.size)+'.',!userStopped);
+    doSave(); // Save right away so a closed tab can't lose it.
+  }
+
+  function showResult(info,interrupted){
+    saved=false;
     if(url) URL.revokeObjectURL(url);
     url=URL.createObjectURL(blob);
     $('preview').src=url;
-    $('info').textContent='Length about '+fmt(total)+', size '+mb(blob.size)+'.';
+    $('info').textContent=info;
+    $('savedmsg').hidden=true;
     $('live').hidden=true; $('done').hidden=false;
-    $('interrupted').hidden=userStopped;
+    $('interrupted').hidden=!interrupted;
     if(ext!=='mp4'){
       $('fmtnote').hidden=false;
       $('fmtnote').textContent='This browser saved a .webm file instead of .mp4. Canvas usually accepts it, but if your instructor requires MP4, record again in Chrome or Edge.';
@@ -421,17 +478,23 @@ summary{cursor:pointer;font-weight:600}
     updName();
   }
 
-  $('save').addEventListener('click',function(){
-    var a=document.createElement('a'); a.href=url; a.download=fileBase()+'.'+ext;
+  function doSave(){
+    if(!url) return;
+    var name=fileBase()+'.'+ext;
+    var a=document.createElement('a'); a.href=url; a.download=name;
     document.body.appendChild(a); a.click(); a.remove();
-  });
+    saved=true; bkClear();
+    $('savedmsg').textContent='Saved as '+name+'. Look in your Downloads folder (or wherever your browser saves files). Can\'t find it? Click Save video again.';
+    $('savedmsg').hidden=false;
+  }
+  $('save').addEventListener('click',doSave);
   $('again').addEventListener('click',function(){
     if(url){URL.revokeObjectURL(url); url=null;}
     blob=null; chunks=[];
     $('preview').removeAttribute('src'); $('done').hidden=true; $('setup').hidden=false;
   });
   window.addEventListener('beforeunload',function(e){
-    if((rec&&rec.state!=='inactive')||(blob&&!$('done').hidden)){ e.preventDefault(); e.returnValue=''; }
+    if((rec&&rec.state!=='inactive')||(blob&&!saved)){ e.preventDefault(); e.returnValue=''; }
   });
 })();
 </script>

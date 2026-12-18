@@ -8,7 +8,7 @@ A simple, browser-based tool for recording your screen and voice. Nothing to ins
 2. Enter your first name, last name, and the assignment name. The file is saved as `FirstLast-Assignment.mp4`.
 3. Click **Start recording** and choose the screen or window to share.
 4. Talk through what you are doing. The microphone meter shows that your voice is being picked up.
-5. Click **Stop**, preview the video, then click **Save video**.
+5. Click **Stop**. The video saves to your Downloads folder automatically. You can preview it and click **Save video** again if needed.
 6. Upload the saved file to your assignment.
 
 Tip: share a different window or your whole screen, not the recorder tab itself.
@@ -33,10 +33,11 @@ index.html?title=Lab%203&assignment=Lab%203%20Walkthrough&checklist=Show%20login
 - Chrome and Edge save an MP4. Firefox saves WebM, and the tool tells the student when that happens.
 - Phones and tablets are not supported.
 - Everything runs in the browser. No data leaves the student's computer.
+- While recording, a backup is kept in the browser (IndexedDB). If the tab closes or crashes, reopening the page offers to recover it. The backup is deleted after saving.
 
 ## Privacy
 
-This tool does not use cookies, analytics, trackers, or advertising, and it does not collect, store, or send any data. The page blocks itself from making network connections with a Content-Security-Policy, which you can read in the page source. The page is hosted on GitHub Pages, which, like any web host, may keep standard server logs that this tool cannot see or control.
+This tool does not use cookies, analytics, trackers, or advertising, and it does not collect or send any data. The only thing it stores is a temporary recording backup in the student's own browser, deleted after saving. The page blocks itself from making network connections with a Content-Security-Policy, which you can read in the page source. The page is hosted on GitHub Pages, which, like any web host, may keep standard server logs that this tool cannot see or control.
 
 ## License
 
