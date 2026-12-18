@@ -43,7 +43,8 @@ ul.plain li{margin:3px 0}
 .warn{background:#fff4d6;color:#5a4300}
 .err{background:#fde3e3;color:#7a1414}
 .priv{background:#e6f3ea;color:#14411f}
-@media (prefers-color-scheme:dark){.warn{background:#3b3216;color:#f2dc99}.err{background:#3d1b1b;color:#f4b4b4}.priv{background:#17331f;color:#bfe6c8}}
+.late{background:#ffe0c2;color:#6b2e00}
+@media (prefers-color-scheme:dark){.warn{background:#3b3216;color:#f2dc99}.err{background:#3d1b1b;color:#f4b4b4}.priv{background:#17331f;color:#bfe6c8}.late{background:#43260f;color:#ffc999}}
 video{width:100%;border-radius:8px;background:#000;margin-top:10px}
 details{margin-top:10px}
 summary{cursor:pointer;font-weight:600}
@@ -146,7 +147,9 @@ summary{cursor:pointer;font-weight:600}
     <label class="inl small" style="margin-top:12px"><input type="checkbox" id="sysaudio"> Also capture computer sound (off by default)</label>
     <div class="row" style="margin-top:12px">
       <button class="primary" id="start">Start recording</button>
+      <button class="ghost" id="practice">Try a 10-second practice</button>
     </div>
+    <p class="small">Not sure it works? The practice clip lets you check that you can see the window and hear your voice. It is not saved.</p>
   </section>
 
   <section class="card" id="live" hidden>
@@ -159,6 +162,17 @@ summary{cursor:pointer;font-weight:600}
     </div>
     <div class="small" style="margin-top:10px">Microphone level (should move when you talk) <span id="size" style="float:right"></span></div>
     <div class="meter" aria-hidden="true"><i id="lvl"></i></div>
+    <div id="timewarn" class="msg warn" role="status" hidden></div>
+    <div id="silwarn" class="msg warn" role="alert" hidden></div>
+    <div id="sizewarn" class="msg warn" role="status" hidden></div>
+  </section>
+
+  <section class="card" id="prac" hidden>
+    <h2>Practice clip</h2>
+    <p class="small">Play it back. Can you see the window you picked and hear your voice? If yes, you're ready. This clip is not saved.</p>
+    <div id="pracnote" class="msg warn" hidden></div>
+    <video id="pracvid" controls playsinline></video>
+    <div class="row" style="margin-top:12px"><button class="primary" id="pracok">Back to recording</button></div>
   </section>
 
   <section class="card" id="done" hidden>
@@ -170,6 +184,7 @@ summary{cursor:pointer;font-weight:600}
       <button class="ghost" id="again">Record again</button>
     </div>
     <div id="savedmsg" class="msg priv" role="status" hidden></div>
+    <div id="silnote" class="msg warn" hidden></div>
     <div id="interrupted" class="msg warn" hidden>Sharing stopped, so the recording ended early. Everything captured up to that point is below. Save it now.</div>
     <div id="fmtnote" class="msg warn" hidden></div>
     <p class="small">Next: upload the saved file to your assignment in Canvas. Play it once first and confirm you can hear yourself. If the file is large, check your course's upload limit.</p>
@@ -190,6 +205,7 @@ summary{cursor:pointer;font-weight:600}
 
   var qTitle=(q.get('title')||'').trim().slice(0,80);
   if(qTitle){ $('title').textContent=qTitle; document.title=qTitle; }
+  var baseTitle=document.title;
   if(q.get('assignment')) $('what').value=q.get('assignment');
   var suggested=parseFloat(q.get('minutes'))||0;
   if(suggested>0) suggested=Math.min(120,Math.max(1,Math.round(suggested*2)/2));
@@ -278,8 +294,13 @@ summary{cursor:pointer;font-weight:600}
   }
   // While a permission prompt is open, block other requests so they can't overlap.
   var canRecord=!$('start').disabled, canTest=!$('mictest').disabled;
-  function setBusy(b){ $('start').disabled=b||!canRecord; $('mictest').disabled=b||!canTest; $('micsel').disabled=b; }
+  function setBusy(b){ $('start').disabled=b||!canRecord; $('practice').disabled=b||!canRecord; $('mictest').disabled=b||!canTest; $('micsel').disabled=b; }
+  setBusy(false);
 
+  var MAX_MB=400;       // Warn when a video passes this size. Set it to your Canvas upload limit.
+  var SILENT_SECS=20;   // Warn after this many seconds with no sound from the microphone.
+  var SOUND_LEVEL=6;    // Mic peak (0-128) that counts as sound. Room noise is usually below 4.
+  var isPractice=false,pracTimer=0,pracUrl=null,silTick=0,silentMs=0;
   var ext='mp4';
   // Keep letters (including accented ones like é or ñ), digits, space, _ and -. Drop everything else.
   function clean(s){return s.normalize('NFC').trim().replace(/[^\p{L}\p{M}\p{N} _-]/gu,'').replace(/\s+/g,'-').slice(0,60)}
@@ -329,7 +350,7 @@ summary{cursor:pointer;font-weight:600}
     if(m.what&&!$('what').value) $('what').value=m.what;
     ext=m.ext||'webm'; mime=m.type||'video/webm';
     blob=new Blob(backup.chunks,{type:mime.split(';')[0]}); backup=null;
-    $('recover').hidden=true; $('setup').hidden=true; $('error').hidden=true;
+    $('recover').hidden=true; $('setup').hidden=true; $('error').hidden=true; $('silnote').hidden=true;
     showResult('Recovered recording, size '+mb(blob.size)+'. The player may show the wrong length, but the file should play.',false);
   });
   $('recdiscard').addEventListener('click',function(){
@@ -383,7 +404,8 @@ summary{cursor:pointer;font-weight:600}
   window.addEventListener('pagehide',function(){ stopTest(); cleanup(); });
 
   function cleanup(){
-    cancelAnimationFrame(raf); clearInterval(tick);
+    cancelAnimationFrame(raf); clearInterval(tick); clearInterval(silTick); clearTimeout(pracTimer);
+    document.title=baseTitle;
     streams.forEach(function(s){s.getTracks().forEach(function(t){t.stop()})}); streams=[];
     if(ctx){ try{ctx.close()}catch(e){} ctx=null; }
     if(mixCtx){ try{mixCtx.close()}catch(e){} mixCtx=null; }
@@ -397,10 +419,12 @@ summary{cursor:pointer;font-weight:600}
     });
   }
 
-  $('start').addEventListener('click',async function(){
+  $('start').addEventListener('click',function(){ begin(false); });
+  $('practice').addEventListener('click',function(){ begin(true); });
+  async function begin(practice){
     $('error').hidden=true;
     var missing=['first','last'].filter(function(id){ return !clean($(id).value); });
-    if(missing.length){ showErr('Please type your first and last name before recording.'); $(missing[0]).focus(); return; }
+    if(!practice&&missing.length){ showErr('Please type your first and last name before recording.'); $(missing[0]).focus(); return; }
     stopTest();
     var screen,mic;
     try{
@@ -429,7 +453,9 @@ summary{cursor:pointer;font-weight:600}
       var AC=window.AudioContext||window.webkitAudioContext;
       ctx=new AC();
       var an=ctx.createAnalyser(); an.fftSize=256;
-      ctx.createMediaStreamSource(mic).connect(an);
+      var msrc=ctx.createMediaStreamSource(mic); msrc.connect(an);
+      // A long window (about 0.7 s) so short sounds between checks are not missed.
+      var san=ctx.createAnalyser(); san.fftSize=32768; msrc.connect(san);
       var out;
       if(screen.getAudioTracks().length){
         // Only mix when computer sound was shared. Mixing is the riskier path for audio quality.
@@ -445,10 +471,12 @@ summary{cursor:pointer;font-weight:600}
       mime=pickMime();
       rec=new MediaRecorder(out,mime?{mimeType:mime,videoBitsPerSecond:1500000,audioBitsPerSecond:96000}:undefined);
       ext=(rec.mimeType||mime||'').indexOf('mp4')>-1?'mp4':'webm';
-      backup=null; $('recover').hidden=true;
-      await bkStart({started:Date.now(),type:rec.mimeType||mime||'video/webm',ext:ext,first:$('first').value,last:$('last').value,what:$('what').value});
+      isPractice=practice;
+      if(!practice){ backup=null; $('recover').hidden=true; }
+      if(!practice) await bkStart({started:Date.now(),type:rec.mimeType||mime||'video/webm',ext:ext,first:$('first').value,last:$('last').value,what:$('what').value});
       chunks=[]; bytes=0; elapsed=0; paused=false; userStopped=false;
-      rec.ondataavailable=function(e){ if(e.data&&e.data.size){ chunks.push(e.data); bkAdd(e.data); bytes+=e.data.size; $('size').textContent=mb(bytes); } };
+      rec.ondataavailable=function(e){ if(e.data&&e.data.size){ chunks.push(e.data); if(!isPractice) bkAdd(e.data); bytes+=e.data.size; $('size').textContent=mb(bytes);
+        if(!isPractice&&bytes>MAX_MB*1048576&&$('sizewarn').hidden){ $('sizewarn').textContent='Your video is over '+MAX_MB+' MB and may be too big to upload. Stop soon if you can.'; $('sizewarn').hidden=false; } } };
       finished=false;
       rec.onstop=finish;
       rec.onerror=function(ev){
@@ -462,19 +490,54 @@ summary{cursor:pointer;font-weight:600}
       $('setup').hidden=true; $('done').hidden=true; $('live').hidden=false;
       $('timer').textContent='00:00'; $('timer').classList.remove('over'); $('size').textContent='';
       $('pause').textContent='Pause'; $('state').textContent='Starting...'; $('pause').disabled=true;
+      ['timewarn','silwarn','sizewarn'].forEach(function(id){ $(id).hidden=true; });
       meterLoop(an,$('lvl'),function(r){raf=r});
 
       await countdown();
       if(streams.length===0) return;
       rec.start(1000);
-      $('pause').disabled=false; $('state').textContent='Recording';
       t0=Date.now();
-      tick=setInterval(function(){ if(!paused){ var s=elapsed+(Date.now()-t0)/1000; $('timer').textContent=fmt(s); if(suggested&&s>suggested*60) $('timer').classList.add('over'); } },250);
+      if(practice){
+        $('state').textContent='Practice: stops after 10 seconds';
+        pracTimer=setTimeout(function(){ userStopped=true; if(rec.state!=='inactive') rec.stop(); },10000);
+      } else { $('pause').disabled=false; $('state').textContent='Recording'; }
+      tick=setInterval(function(){
+        if(paused) return;
+        var s=elapsed+(Date.now()-t0)/1000, lim=practice?0:suggested*60, txt=fmt(s);
+        if(lim&&s>=lim){
+          txt+=' (+'+fmt(s-lim)+' over)'; $('timer').classList.add('over');
+          setWarn('timewarn','late','You\'re past the suggested '+suggested+' minute'+(suggested===1?'':'s')+'. Wrap up when you can.');
+        } else if(lim&&s>=lim*0.8){
+          var left=Math.ceil((lim-s)/60);
+          setWarn('timewarn','warn','About '+left+' minute'+(left===1?'':'s')+' left.');
+        }
+        $('timer').textContent=txt;
+        // The tab title shows in the taskbar and tab strip while students work in another window.
+        document.title=($('silwarn').hidden?'':'No sound? ')+'\u25CF '+txt+' '+(practice?'Practice':'Recording');
+      },250);
+      // Silence check uses a timer, not animation frames, so it keeps running while this tab is in the background.
+      var sbuf=new Uint8Array(san.fftSize), lastSound=Date.now(), lastSample=Date.now(); silentMs=0;
+      silTick=setInterval(function(){
+        var now=Date.now(), dt=now-lastSample; lastSample=now;
+        if(paused||!rec||rec.state!=='recording'){ lastSound=now; return; }
+        san.getByteTimeDomainData(sbuf); var peak=0; for(var i=0;i<sbuf.length;i++){ peak=Math.max(peak,Math.abs(sbuf[i]-128)); }
+        if(peak>SOUND_LEVEL){ lastSound=now; $('silwarn').hidden=true; } else silentMs+=dt;
+        if(now-lastSound>SILENT_SECS*1000&&$('silwarn').hidden){
+          $('silwarn').textContent='No sound from your microphone for '+SILENT_SECS+' seconds. Is it muted? Keep talking through what you are doing.';
+          $('silwarn').hidden=false;
+        }
+      },500);
     }catch(e){
       cleanup();
       $('live').hidden=true; $('setup').hidden=false;
       showErr('Could not start recording: '+(e&&e.message?e.message:e));
     }
+  }
+  function setWarn(id,cls,text){ var el=$(id); if(el.textContent!==text){ el.className='msg '+cls; el.textContent=text; } el.hidden=false; }
+  function mostlySilent(total){ return total>=8&&silentMs/1000>total*0.6; }
+  $('pracok').addEventListener('click',function(){
+    if(pracUrl){ URL.revokeObjectURL(pracUrl); pracUrl=null; }
+    $('pracvid').removeAttribute('src'); $('prac').hidden=true; $('setup').hidden=false;
   });
 
   $('pause').addEventListener('click',function(){
@@ -490,6 +553,18 @@ summary{cursor:pointer;font-weight:600}
     var total=elapsed+(paused?0:(Date.now()-t0)/1000);
     cleanup();
     if(!chunks.length){ $('live').hidden=true; $('setup').hidden=false; showErr('Nothing was recorded. Please try again.'); return; }
+    var quiet=mostlySilent(total);
+    if(isPractice){
+      if(pracUrl) URL.revokeObjectURL(pracUrl);
+      pracUrl=URL.createObjectURL(new Blob(chunks,{type:(rec.mimeType||mime||'video/webm').split(';')[0]})); chunks=[];
+      $('pracvid').src=pracUrl;
+      $('pracnote').textContent='Your microphone picked up almost no sound. Check that it is not muted, or pick another microphone in step 2.';
+      $('pracnote').hidden=!quiet;
+      $('live').hidden=true; $('prac').hidden=false;
+      return;
+    }
+    $('silnote').textContent='Your microphone picked up little or no sound for most of this video. Play it back and make sure you can hear yourself before you upload it.';
+    $('silnote').hidden=!quiet;
     blob=new Blob(chunks,{type:(rec.mimeType||mime||'video/webm').split(';')[0]});
     showResult('Length about '+fmt(total)+', size '+mb(blob.size)+'.',!userStopped);
     doSave(); // Save right away so a closed tab can't lose it.
