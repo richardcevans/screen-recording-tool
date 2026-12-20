@@ -60,14 +60,14 @@ summary{cursor:pointer;font-weight:600}
   <p class="sub">Record your screen and your voice, then save the video to your computer.</p>
 
   <div class="msg priv" role="note">
-    <b>Your privacy:</b> This tool runs entirely in your browser. It does not use cookies, analytics, trackers, or advertising. It does not collect or send your name, your recording, or any other data. Your video is created on your computer and saved only where you choose. While you record, a backup copy is kept in your browser on this computer so you can get it back if the tab closes. The backup is deleted when you save.
+    <b>Private:</b> Your video stays on your computer. Nothing is uploaded or tracked. A backup stays in this browser until you save.
     <details>
       <summary>How can I check that?</summary>
-      <p class="small" style="margin:6px 0 0">The page blocks itself from making any network connection (see the Content-Security-Policy in the page source; right-click and choose View page source). You can also open your browser's developer tools and look at the Network and Application tabs while you use it. After the page loads, you will see no more requests and no cookies. The only stored data is the temporary recording backup (under IndexedDB), which stays on your computer. The page is hosted on GitHub Pages, and like any web host it may keep ordinary server logs of visits, such as IP addresses. This tool cannot see or control those logs.</p>
+      <p class="small" style="margin:6px 0 0">This page blocks all network connections after it loads. To check, press F12 and watch the Network tab. GitHub hosts the page and may log visits, like any website.</p>
     </details>
   </div>
 
-  <div id="unsupported" class="msg err" hidden>This browser can't record the screen. Please use the latest Chrome or Edge on a laptop or desktop. Phones and tablets won't work.</div>
+  <div id="unsupported" class="msg err" hidden>This browser can't record your screen. Use Chrome or Edge on a laptop or desktop.</div>
 
   <section class="card" id="recover" hidden>
     <h2>Recover your last recording</h2>
@@ -92,7 +92,7 @@ summary{cursor:pointer;font-weight:600}
     <p class="small" id="mins" hidden></p>
 
     <div class="msg err" role="note" style="margin-top:14px">
-      <b>Never record passwords, sign-in codes, student records, financial information, or other private information.</b> Your instructor will never ask you to show a password. This warning is part of the tool and cannot be changed by a link.
+      <b>Never record passwords, sign-in codes, or private records.</b> Your instructor will never ask to see a password. (This warning can't be changed by a link.)
     </div>
 
     <div id="checkwrap" hidden style="margin-top:14px">
@@ -101,12 +101,12 @@ summary{cursor:pointer;font-weight:600}
     </div>
 
     <div class="msg warn" style="margin-top:14px">
-      <b>Before you record, check what is on your screen.</b> Everything in the window you share will be seen and heard by your instructor.
+      <b>Check your screen first.</b> Your instructor sees everything you share.
       <ul class="plain">
-        <li>Close email, chat, banking, and password manager windows.</li>
-        <li>Turn on Do Not Disturb so notifications don't pop up.</li>
-        <li>Share one window, not your whole screen, when you can.</li>
-        <li>Computer sound can capture private calls or music, so leave it off unless the assignment needs it.</li>
+        <li>Close email, chat, and banking.</li>
+        <li>Turn on Do Not Disturb.</li>
+        <li>Share one window, not your whole screen.</li>
+        <li>Leave computer sound off unless you need it.</li>
       </ul>
     </div>
 
@@ -138,18 +138,17 @@ summary{cursor:pointer;font-weight:600}
 
     <h2 style="margin-top:16px">3. Record</h2>
     <ol class="steps">
-      <li>Click <b>Start recording</b>. Your browser will ask what to share.</li>
-      <li>In that box, click the <b>Window</b> tab and pick the app you are demoing. <b>Do not pick "Screen Recording Tool"</b>, or you will record this page.</li>
-      <li>Chrome names each window after the tab on top, so bring the tab you want to show to the front first.</li>
-      <li>After a 3 second countdown, talk through what you are doing.</li>
-      <li>Click <b>Stop</b>, then preview and <b>Save video</b>.</li>
+      <li>Click <b>Start recording</b>.</li>
+      <li>Pick the <b>Window</b> tab and choose the app you're showing, not this page.</li>
+      <li>After the 3-second countdown, talk through what you're doing.</li>
+      <li>Click <b>Stop</b>. Your video saves to your computer.</li>
     </ol>
     <label class="inl small" style="margin-top:12px"><input type="checkbox" id="sysaudio"> Also capture computer sound (off by default)</label>
     <div class="row" style="margin-top:12px">
       <button class="primary" id="start">Start recording</button>
       <button class="ghost" id="practice">Try a 10-second practice</button>
     </div>
-    <p class="small">Not sure it works? The practice clip lets you check that you can see the window and hear your voice. It is not saved.</p>
+    <p class="small">Check that you can see the window and hear yourself. Not saved.</p>
   </section>
 
   <section class="card" id="live" hidden>
@@ -169,7 +168,7 @@ summary{cursor:pointer;font-weight:600}
 
   <section class="card" id="prac" hidden>
     <h2>Practice clip</h2>
-    <p class="small">Play it back. Can you see the window you picked and hear your voice? If yes, you're ready. This clip is not saved.</p>
+    <p class="small">Can you see the window and hear yourself? You're ready. This clip isn't saved.</p>
     <div id="pracnote" class="msg warn" hidden></div>
     <video id="pracvid" controls playsinline></video>
     <div class="row" style="margin-top:12px"><button class="primary" id="pracok">Back to recording</button></div>
@@ -185,10 +184,10 @@ summary{cursor:pointer;font-weight:600}
     </div>
     <div id="savedmsg" class="msg priv" role="status" hidden></div>
     <div id="silnote" class="msg warn" hidden></div>
-    <div id="interrupted" class="msg warn" hidden>Sharing stopped, so the recording ended early. Everything captured up to that point is below. Save it now.</div>
+    <div id="interrupted" class="msg warn" hidden>Sharing stopped, so the recording ended early. What you recorded is below.</div>
     <div id="fmtnote" class="msg warn" hidden></div>
-    <p class="small">Next: upload the saved file to your assignment in Canvas. Play it once first and confirm you can hear yourself. If the file is large, check your course's upload limit.</p>
-    <p class="small">The video saves automatically when you click Stop. If the tab closes before that, reopen this page to recover it.</p>
+    <p class="small">Next: play it once, then upload it to Canvas. Big file? Check your course's upload limit.</p>
+    <p class="small">Your video saves when you click Stop. If the tab closes first, reopen this page to get it back.</p>
   </section>
 
   <div id="error" class="msg err" role="alert" hidden></div>
@@ -240,6 +239,7 @@ summary{cursor:pointer;font-weight:600}
     chrome:[
       'Click Start recording. Chrome asks to use your microphone. Click "Allow while visiting the site" (or "Allow this time"). Do not click "Never allow".',
       'In the share box, click the Window tab, click the window you are demoing, then click Share.',
+      'Chrome names each window after the tab on top, so bring the tab you want to show to the front first.',
       'If the microphone was blocked before, click the icon at the left of the address bar, open Site settings, set Microphone to Allow, then reload the page.',
       'On a school or work managed computer, an administrator may control these settings and you may not be able to change them.',
       'To stop early, click Stop on this page, or "Stop sharing" in the bar Chrome shows.'
