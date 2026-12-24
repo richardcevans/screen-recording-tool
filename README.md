@@ -5,13 +5,13 @@ A simple, browser-based tool for recording your screen and voice. Nothing to ins
 ## How to use it
 
 1. Open the tool in **Chrome or Edge** on a laptop or desktop.
-2. Enter your first name, last name, and the assignment name. The file is saved as `FirstLast-Assignment.mp4`.
-3. Click **Start recording** and choose the screen or window to share.
+2. Enter your first name, last name, and the assignment name. All three are required to record, but not to practice. The file is saved as `FirstLast-Assignment.mp4`.
+3. Click **Start recording** and choose the window to share. In Chrome or Edge, a browser tab works too.
 4. Talk through what you are doing. The microphone meter shows that your voice is being picked up.
-5. Click **Stop**. The video saves to your Downloads folder automatically. You can preview it and click **Save video** again if needed.
+5. Click **Stop**. The video saves to your Downloads folder automatically. You can preview it, and click **Save again** only if you can't find the file.
 6. Upload the saved file to your assignment.
 
-Tip: share a different window or your whole screen, not the recorder tab itself.
+Tip: share one window, not your whole screen or the recorder page itself. Zoom in so the text is easy to read.
 
 ## For instructors: custom links
 

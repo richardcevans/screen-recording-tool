@@ -8,26 +8,28 @@
 <link rel="icon" href="data:,">
 <title>Screen Recording Tool</title>
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--ink:#1c2430;--mute:#5d6b7c;--line:#dde2e9;--accent:#0b5cad;--rec:#c62828;--ok:#1b7f3b}
-@media (prefers-color-scheme:dark){:root{--bg:#12161c;--card:#1b222b;--ink:#e8edf3;--mute:#9aa8b8;--line:#2d3744;--accent:#5aa7ff;--rec:#ff6b6b;--ok:#5fd38a}}
+:root{color-scheme:light dark;--on:#fff;--bg:#f6f7f9;--card:#fff;--ink:#1c2430;--mute:#5d6b7c;--line:#dde2e9;--accent:#0b5cad;--rec:#c62828;--ok:#1b7f3b}
+@media (prefers-color-scheme:dark){:root{--on:#0d1218;--bg:#12161c;--card:#1b222b;--ink:#e8edf3;--mute:#9aa8b8;--line:#2d3744;--accent:#5aa7ff;--rec:#ff6b6b;--ok:#5fd38a}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:720px;margin:0 auto;padding:24px 16px 64px}
 h1{font-size:1.5rem;margin:0 0 4px}
 .sub{color:var(--mute);margin:0 0 16px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
-.card h2{font-size:1rem;margin:0 0 10px}
+.card h2{font-size:1.15rem;margin:0 0 10px}
+.card h3{font-size:1rem;margin:0 0 6px}
+.num{display:inline-flex;align-items:center;justify-content:center;width:1.8em;height:1.8em;margin-right:8px;border-radius:50%;background:var(--accent);color:var(--on);font-size:.95rem}
 label{display:block;font-weight:600;font-size:.9rem;margin:10px 0 4px}
 input[type=text],select{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
 button{font:inherit;border:0;border-radius:10px;padding:12px 20px;cursor:pointer;font-weight:600}
 button:disabled{opacity:.45;cursor:not-allowed}
 button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.primary{background:var(--accent);color:#fff}
-.stop{background:var(--rec);color:#fff}
-.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
+.primary{background:var(--accent);color:var(--on)}
+.stop{background:var(--rec);color:var(--on)}
+.ghost{background:transparent;border:1px solid var(--mute);color:var(--ink)}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 ol.steps{margin:0;padding-left:20px}
-ol.steps li{margin:4px 0}
+ol.steps li{margin:8px 0}
 ul.plain{margin:6px 0 0;padding-left:20px}
 ul.plain li{margin:3px 0}
 .check{padding:0;margin:0}
@@ -59,7 +61,7 @@ summary{cursor:pointer;font-weight:600}
   <h1 id="title">Screen Recording Tool</h1>
   <p class="sub">Record your screen and your voice, then save the video to your computer.</p>
 
-  <div class="msg priv" role="note">
+  <div class="msg priv" role="note" style="margin-bottom:16px">
     <b>Private:</b> Your video stays on your computer. Nothing is uploaded or tracked. A backup stays in this browser until you save.
     <details>
       <summary>How can I check that?</summary>
@@ -78,79 +80,80 @@ summary{cursor:pointer;font-weight:600}
     </div>
   </section>
 
-  <section class="card" id="setup">
-    <h2>1. Get ready</h2>
-    <div class="row" style="align-items:flex-start">
-      <div style="flex:1;min-width:140px"><label for="first">First name</label>
-      <input id="first" type="text" placeholder="Maria" autocomplete="given-name" required></div>
-      <div style="flex:1;min-width:140px"><label for="last">Last name</label>
-      <input id="last" type="text" placeholder="Garcia" autocomplete="family-name" required></div>
-    </div>
-    <label for="what">Assignment name</label>
-    <input id="what" type="text" placeholder="Lab 3 Walkthrough">
-    <p class="small" id="fname">File will be saved as: walkthrough.mp4</p>
-    <p class="small" id="mins" hidden></p>
+  <div id="setup">
+    <section class="card">
+      <h2><span class="num">1</span>Name your video</h2>
+      <div class="row" style="align-items:flex-start">
+        <div style="flex:1;min-width:140px"><label for="first">First name</label>
+        <input id="first" type="text" placeholder="Maria" autocomplete="given-name" required></div>
+        <div style="flex:1;min-width:140px"><label for="last">Last name</label>
+        <input id="last" type="text" placeholder="Garcia" autocomplete="family-name" required></div>
+      </div>
+      <label for="what">Assignment name</label>
+      <input id="what" type="text" placeholder="Lab 3 Walkthrough" required>
+      <p class="small" id="fname">File will be saved as: walkthrough.mp4</p>
+      <p class="small" id="mins" hidden></p>
+      <div id="checkwrap" hidden style="margin-top:14px">
+        <h3>Your video must show <span class="small" style="font-weight:400">(from your instructor)</span></h3>
+        <ul class="check" id="check"></ul>
+      </div>
+    </section>
 
-    <div class="msg err" role="note" style="margin-top:14px">
-      <b>Never record passwords, sign-in codes, or private records.</b> Your instructor will never ask to see a password. (This warning can't be changed by a link.)
-    </div>
+    <section class="card">
+      <h2><span class="num">2</span>Check your microphone</h2>
+      <div class="row">
+        <button class="ghost" id="mictest">Test microphone</button>
+        <span class="small" id="micstatus">Click, allow the microphone, and say something.</span>
+        <span class="small" id="micon" hidden><span class="dot"></span>Microphone on</span>
+      </div>
+      <div id="micwrap" hidden>
+        <label for="micsel">Microphone</label>
+        <select id="micsel"></select>
+      </div>
+      <div class="meter" aria-hidden="true"><i id="testlvl"></i></div>
+    </section>
 
-    <div id="checkwrap" hidden style="margin-top:14px">
-      <h2>Your video must show <span class="small" style="font-weight:400">(from your instructor)</span></h2>
-      <ul class="check" id="check"></ul>
-    </div>
-
-    <div class="msg warn" style="margin-top:14px">
-      <b>Check your screen first.</b> Your instructor sees everything you share.
-      <ul class="plain">
-        <li>Close email, chat, and banking.</li>
-        <li>Turn on Do Not Disturb.</li>
-        <li>Share one window, not your whole screen.</li>
-        <li>Leave computer sound off unless you need it.</li>
-      </ul>
-    </div>
-
-    <div class="card" style="margin:16px 0 0;background:var(--bg)" id="bhelp">
-      <h2>Instructions for your browser</h2>
-      <label for="brsel" style="margin-top:0">Detected: <span id="brdet"></span>. Not right? Pick yours:</label>
-      <select id="brsel">
-        <option value="chrome">Google Chrome</option>
-        <option value="edge">Microsoft Edge</option>
-        <option value="firefox">Mozilla Firefox</option>
-        <option value="safari">Apple Safari</option>
-        <option value="other">Something else</option>
-      </select>
-      <div id="bsteps" style="margin-top:10px"></div>
-      <div id="bmac" class="msg warn" hidden></div>
-    </div>
-
-    <h2 style="margin-top:16px">2. Check your microphone</h2>
-    <div class="row">
-      <button class="ghost" id="mictest">Test microphone</button>
-      <span class="small" id="micstatus">Click, allow the microphone, and say something.</span>
-      <span class="small" id="micon" hidden><span class="dot"></span>Microphone on</span>
-    </div>
-    <div id="micwrap" hidden>
-      <label for="micsel">Microphone</label>
-      <select id="micsel"></select>
-    </div>
-    <div class="meter" aria-hidden="true"><i id="testlvl"></i></div>
-
-    <h2 style="margin-top:16px">3. Record</h2>
-    <ol class="steps">
-      <li>Click <b>Start recording</b>.</li>
-      <li>Pick the <b>Window</b> tab and choose the app you're showing, not this page.</li>
-      <li>After the 3-second countdown, talk through what you're doing.</li>
-      <li>Click <b>Stop</b>. Your video saves to your computer.</li>
-      <li id="limitinfo"></li>
-    </ol>
-    <label class="inl small" style="margin-top:12px"><input type="checkbox" id="sysaudio"> Also capture computer sound (off by default)</label>
-    <div class="row" style="margin-top:12px">
-      <button class="primary" id="start">Start recording</button>
-      <button class="ghost" id="practice">Try a 10-second practice</button>
-    </div>
-    <p class="small">Check that you can see the window and hear yourself. Not saved.</p>
-  </section>
+    <section class="card">
+      <h2><span class="num">3</span>Record</h2>
+      <div class="msg err" role="note" style="margin:0 0 14px">
+        <b>Before you share your screen</b>
+        <ul class="plain">
+          <li><b>Never show passwords, sign-in codes, or private records.</b> Your instructor will never ask to see a password. (This warning can't be changed by a link.)</li>
+          <li><b>Share one window</b>, not your whole screen.</li>
+          <li><b>Close</b> email, chat, and banking.</li>
+          <li><b>Turn on</b> Do Not Disturb.</li>
+        </ul>
+      </div>
+      <ol class="steps">
+        <li><b>Click Start recording.</b></li>
+        <li><b>Pick the Window tab</b>, then the app you're showing, not this page.</li>
+        <li><b>Talk through your steps</b> after the 3-second countdown.</li>
+        <li><b>Watch the time.</b> <span id="limitinfo">Recording stops by itself at the time limit.</span></li>
+        <li><b>Click Stop.</b> Your video downloads automatically.</li>
+      </ol>
+      <p class="small">Showing just one website, like a web terminal? In Chrome or Edge, you can pick its browser tab instead. Other tabs won't be recorded.</p>
+      <details id="bhelp">
+        <summary>Help for your browser <span class="small" style="font-weight:400" id="brdet"></span></summary>
+        <label for="brsel">Not right? Pick yours:</label>
+        <select id="brsel">
+          <option value="chrome">Google Chrome</option>
+          <option value="edge">Microsoft Edge</option>
+          <option value="firefox">Mozilla Firefox</option>
+          <option value="safari">Apple Safari</option>
+          <option value="other">Something else</option>
+        </select>
+        <div id="bsteps" style="margin-top:10px"></div>
+        <div id="bmac" class="msg warn" hidden></div>
+      </details>
+      <div class="msg warn"><b>Make your text big.</b> In most apps, press Ctrl and + (Mac: Cmd and +) until it's easy to read.</div>
+      <label class="inl small" style="margin-top:12px"><input type="checkbox" id="sysaudio"> Also capture computer sound (off by default)</label>
+      <div class="row" style="margin-top:12px">
+        <button class="primary" id="start">Start recording</button>
+        <button class="ghost" id="practice">Try a 10-second practice</button>
+      </div>
+      <p class="small">Practice first to check that you can read the text and hear yourself. Practice clips aren't saved.</p>
+    </section>
+  </div>
 
   <section class="card" id="live" hidden>
     <div class="row" style="justify-content:space-between">
@@ -169,14 +172,14 @@ summary{cursor:pointer;font-weight:600}
 
   <section class="card" id="prac" hidden>
     <h2>Practice clip</h2>
-    <p class="small">Can you see the window and hear yourself? You're ready. This clip isn't saved.</p>
+    <p class="small">Can you read the text and hear yourself? You're ready. This clip isn't saved.</p>
     <div id="pracnote" class="msg warn" hidden></div>
     <video id="pracvid" controls playsinline></video>
     <div class="row" style="margin-top:12px"><button class="primary" id="pracok">Back to recording</button></div>
   </section>
 
   <section class="card" id="done" hidden>
-    <h2>4. Review and save</h2>
+    <h2><span class="num">4</span>Review and save</h2>
     <p class="small" id="info"></p>
     <video id="preview" controls playsinline></video>
     <div class="row" style="margin-top:12px">
@@ -189,7 +192,7 @@ summary{cursor:pointer;font-weight:600}
     <div id="limitnote" class="msg warn" hidden></div>
     <div id="fmtnote" class="msg warn" hidden></div>
     <p class="small">Next: play it once, then upload it to Canvas. Big file? Check your course's upload limit.</p>
-    <p class="small">Your video saves when the recording stops. If the tab closes first, reopen this page to get it back.</p>
+    <p class="small">Your video downloads when the recording stops. If the tab closes first, reopen this page to get it back.</p>
   </section>
 
   <div id="error" class="msg err" role="alert" hidden></div>
@@ -242,7 +245,9 @@ summary{cursor:pointer;font-weight:600}
   else if(/Safari\//.test(ua)&&/Version\//.test(ua)) detected='safari';
   var names={chrome:'Google Chrome',edge:'Microsoft Edge',firefox:'Mozilla Firefox',safari:'Apple Safari',other:'an unrecognized browser'};
   var osName=isMac?'Mac':isWin?'Windows':isCros?'Chromebook':'your computer';
-  $('brdet').textContent=names[detected]+' on '+osName;
+  $('brdet').textContent='('+names[detected]+' on '+osName+')';
+  // Closed for most students. Open where setup is easier to get wrong: Macs, and anything but Chrome or Edge.
+  $('bhelp').open=isMac||(detected!=='chrome'&&detected!=='edge');
   $('brsel').value=detected;
 
   var HELP={
@@ -433,8 +438,8 @@ summary{cursor:pointer;font-weight:600}
   $('practice').addEventListener('click',function(){ begin(true); });
   async function begin(practice){
     $('error').hidden=true;
-    var missing=['first','last'].filter(function(id){ return !clean($(id).value); });
-    if(!practice&&missing.length){ showErr('Please type your first and last name before recording.'); $(missing[0]).focus(); return; }
+    var missing=['first','last','what'].filter(function(id){ return !clean($(id).value); });
+    if(!practice&&missing.length){ showErr('Please type your first name, last name, and assignment name before recording.'); $(missing[0]).focus(); return; }
     stopTest();
     var screen,mic;
     try{
@@ -600,7 +605,7 @@ summary{cursor:pointer;font-weight:600}
     url=URL.createObjectURL(blob);
     $('preview').src=url;
     $('info').textContent=info;
-    $('savedmsg').hidden=true;
+    $('savedmsg').hidden=true; $('save').textContent='Save video';
     $('live').hidden=true; $('done').hidden=false;
     $('interrupted').hidden=!interrupted; $('limitnote').hidden=true;
     if(ext!=='mp4'){
@@ -616,7 +621,7 @@ summary{cursor:pointer;font-weight:600}
     var a=document.createElement('a'); a.href=url; a.download=name;
     document.body.appendChild(a); a.click(); a.remove();
     saved=true; bkClear();
-    $('savedmsg').textContent='Saved as '+name+', usually in Downloads. Can\'t find it? Click Save video again.';
+    $('savedmsg').textContent='Saved as '+name+', usually in Downloads. Can\'t find it? Click the Save again button.'; $('save').textContent='Save again';
     $('savedmsg').hidden=false;
   }
   $('save').addEventListener('click',doSave);
