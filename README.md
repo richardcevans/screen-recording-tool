@@ -20,7 +20,7 @@ Add options to the link to customize the page for an assignment:
 - `title` changes the heading
 - `assignment` pre-fills the assignment name
 - `checklist` shows items students must cover, separated by `|` (up to 10 items)
-- `minutes` shows a suggested video length, from 1 to 120 (the timer turns red past it)
+- `minutes` shows a suggested video length, from 1 to 120 (the timer turns red past it, and recording stops at 60% over, rounded up: 5 stops at 8)
 
 Example:
 
@@ -30,6 +30,7 @@ index.html?title=Lab%203&assignment=Lab%203%20Walkthrough&checklist=Show%20login
 
 ## Notes
 
+- Recording stops by itself and saves the video. With `minutes` in the link, it stops at 60% over that length. Without it, it stops at 15 minutes. Students are warned first, and paused time doesn't count. To change these, edit `OVER_PERCENT` and `DEFAULT_LIMIT` near the top of the script in `index.html`.
 - Chrome and Edge save an MP4. Firefox saves WebM, and the tool tells the student when that happens.
 - Phones and tablets are not supported.
 - Everything runs in the browser. No data leaves the student's computer.

@@ -142,6 +142,7 @@ summary{cursor:pointer;font-weight:600}
       <li>Pick the <b>Window</b> tab and choose the app you're showing, not this page.</li>
       <li>After the 3-second countdown, talk through what you're doing.</li>
       <li>Click <b>Stop</b>. Your video saves to your computer.</li>
+      <li id="limitinfo"></li>
     </ol>
     <label class="inl small" style="margin-top:12px"><input type="checkbox" id="sysaudio"> Also capture computer sound (off by default)</label>
     <div class="row" style="margin-top:12px">
@@ -185,9 +186,10 @@ summary{cursor:pointer;font-weight:600}
     <div id="savedmsg" class="msg priv" role="status" hidden></div>
     <div id="silnote" class="msg warn" hidden></div>
     <div id="interrupted" class="msg warn" hidden>Sharing stopped, so the recording ended early. What you recorded is below.</div>
+    <div id="limitnote" class="msg warn" hidden></div>
     <div id="fmtnote" class="msg warn" hidden></div>
     <p class="small">Next: play it once, then upload it to Canvas. Big file? Check your course's upload limit.</p>
-    <p class="small">Your video saves when you click Stop. If the tab closes first, reopen this page to get it back.</p>
+    <p class="small">Your video saves when the recording stops. If the tab closes first, reopen this page to get it back.</p>
   </section>
 
   <div id="error" class="msg err" role="alert" hidden></div>
@@ -202,6 +204,10 @@ summary{cursor:pointer;font-weight:600}
   // Refuse to run inside another site's frame (clickjacking guard).
   var framed=false; try{ framed=window.top!==window.self; }catch(e){ framed=true; }
 
+  // Hard stop. With ?minutes=N, recording stops at N plus OVER_PERCENT, rounded up to a whole minute (5 gives 8).
+  var OVER_PERCENT=60;
+  var DEFAULT_LIMIT=15; // Minutes, for links without ?minutes=N.
+
   var qTitle=(q.get('title')||'').trim().slice(0,80);
   if(qTitle){ $('title').textContent=qTitle; document.title=qTitle; }
   var baseTitle=document.title;
@@ -209,6 +215,10 @@ summary{cursor:pointer;font-weight:600}
   var suggested=parseFloat(q.get('minutes'))||0;
   if(suggested>0) suggested=Math.min(120,Math.max(1,Math.round(suggested*2)/2));
   if(suggested>0){ $('mins').hidden=false; $('mins').textContent='Suggested length: about '+suggested+' minute'+(suggested===1?'':'s')+'.'; }
+  var limitMin=suggested>0?Math.ceil(suggested*(100+OVER_PERCENT)/100):DEFAULT_LIMIT;
+  // Warn 2 minutes before the stop, but never before the suggested length.
+  var warnSecs=Math.min(120,(limitMin-suggested)*60);
+  $('limitinfo').textContent='Recording stops and saves at '+limitMin+' minutes. Paused time doesn\'t count.';
   var items=(q.get('checklist')||'').split('|').map(function(s){return s.trim().slice(0,150)}).filter(Boolean).slice(0,10);
   if(items.length){
     $('checkwrap').hidden=false;
@@ -237,34 +247,34 @@ summary{cursor:pointer;font-weight:600}
 
   var HELP={
     chrome:[
-      'Click Start recording. Chrome asks to use your microphone. Click "Allow while visiting the site" (or "Allow this time"). Do not click "Never allow".',
-      'In the share box, click the Window tab, click the window you are demoing, then click Share.',
-      'Chrome names each window after the tab on top, so bring the tab you want to show to the front first.',
-      'If the microphone was blocked before, click the icon at the left of the address bar, open Site settings, set Microphone to Allow, then reload the page.',
-      'On a school or work managed computer, an administrator may control these settings and you may not be able to change them.',
-      'To stop early, click Stop on this page, or "Stop sharing" in the bar Chrome shows.'
+      'Click Start recording. When Chrome asks about your microphone, click Allow. Not "Never allow".',
+      'Click the Window tab, pick your window, then click Share.',
+      'Windows are named after their front tab, so bring the tab you want to show to the front first.',
+      'Mic blocked? Click the icon left of the address bar, set Microphone to Allow, then reload.',
+      'On a school or work computer, you may not be able to change these settings.',
+      'To stop, click Stop here or "Stop sharing" in Chrome\'s bar.'
     ],
     edge:[
-      'Click Start recording. Edge asks to use your microphone. Click Allow (choose "Allow once" or "Allow always"). Closing the box counts as blocking.',
-      'In the share box, click the Window tab, pick the window you are demoing, then click Share.',
-      'If the microphone was blocked before, click the icon at the left of the address bar, open Permissions for this site, set Microphone to Allow, then reload the page. You can also go to Settings > Cookies and site permissions > Microphone.',
-      'To stop early, click Stop on this page, or "Stop sharing" in the bar Edge shows.'
+      'Click Start recording. When Edge asks about your microphone, click Allow. Closing the box blocks it.',
+      'Click the Window tab, pick your window, then click Share.',
+      'Mic blocked? Click the icon left of the address bar, set Microphone to Allow, then reload.',
+      'To stop, click Stop here or "Stop sharing" in Edge\'s bar.'
     ],
     firefox:[
-      'Click Start recording. Firefox asks to share your screen: use the menu to pick the window you are demoing, then click Allow.',
-      'Firefox then asks about your microphone: choose your microphone, then click Allow. "Remember this decision" is optional.',
-      'If something was blocked before, click the permissions icon at the left of the address bar, remove the Blocked setting, then reload the page.',
-      'Firefox saves a .webm file, not an .mp4. Canvas usually accepts it. If your instructor needs an MP4, use Chrome or Edge instead.'
+      'Click Start recording. Pick your window from the menu, then click Allow.',
+      'Next, pick your microphone and click Allow.',
+      'Something blocked? Click the icon left of the address bar, remove the block, then reload.',
+      'Firefox saves a .webm file, not .mp4. Canvas usually takes it. Need MP4? Use Chrome or Edge.'
     ],
     safari:[
-      'Click Start recording. Safari asks to share your screen: choose the window you are demoing, then click Allow.',
-      'Safari asks "Allow this site to use your microphone?" Click Allow. Do not click "Never for This Website" or "Don\'t Allow", or Safari will keep blocking it.',
-      'If you clicked the wrong button, open Safari > Settings > Websites > Microphone, find this site, set it to Allow, then reload the page. (Safari does not appear in your Mac\'s Microphone privacy list, so this is the only place to fix it.)',
-      'Safari support for recording is newer and less tested. If anything fails or the audio sounds wrong, switch to Chrome or Edge.'
+      'Click Start recording. Pick your window, then click Allow.',
+      'When Safari asks about your microphone, click Allow. Not "Never" or "Don\'t Allow".',
+      'Clicked the wrong one? Go to Safari > Settings > Websites > Microphone, set this site to Allow, then reload.',
+      'Safari is less tested. If anything goes wrong, use Chrome or Edge.'
     ],
     other:[
-      'This tool works best in the latest Google Chrome or Microsoft Edge on a laptop or desktop.',
-      'Other browsers based on Chrome (Brave, Opera, Vivaldi) often work, but they may ask for permissions differently.',
+      'Use Chrome or Edge on a laptop or desktop for best results.',
+      'Brave, Opera, and Vivaldi often work too.',
       'Phones and tablets are not supported.'
     ]
   };
@@ -276,10 +286,10 @@ summary{cursor:pointer;font-weight:600}
     var mac=$('bmac');
     if(isMac&&k!=='other'){
       mac.hidden=false;
-      mac.textContent='On a Mac you must also allow screen recording once. Open the Apple menu > System Settings > Privacy & Security > Screen & System Audio Recording (older Macs call it Screen Recording), switch on '+names[k]+', then fully quit the browser with Cmd+Q (closing the window is not enough) and reopen it. Without this the video can come out black or show only your desktop picture.';
+      mac.textContent='Mac, one-time setup: Apple menu > System Settings > Privacy & Security > Screen & System Audio Recording (or Screen Recording). Turn on '+names[k]+', press Cmd+Q to quit it, then reopen it. Skip this and your video may be black.';
     } else if(isWin&&k!=='other'){
       mac.hidden=false;
-      mac.textContent='If the microphone does not work in any browser, open Windows Settings > Privacy & security > Microphone and make sure microphone access is on, including for desktop apps.';
+      mac.textContent='Mic not working anywhere? Open Windows Settings > Privacy & security > Microphone and turn access on.';
     } else { mac.hidden=true; }
   }
   $('brsel').addEventListener('change',renderHelp); renderHelp();
@@ -289,7 +299,7 @@ summary{cursor:pointer;font-weight:600}
     $('unsupported').hidden=false; $('start').disabled=true;
   }
   if(framed){
-    $('unsupported').textContent='This tool must be opened in its own browser tab. Open the link directly, not inside another page.';
+    $('unsupported').textContent='Open this link in its own tab, not inside another page.';
     $('unsupported').hidden=false; $('start').disabled=true; $('mictest').disabled=true;
   }
   // While a permission prompt is open, block other requests so they can't overlap.
@@ -318,7 +328,7 @@ summary{cursor:pointer;font-weight:600}
   function mb(n){return (n/1048576).toFixed(1)+' MB'}
   function showErr(m){ $('error').textContent=m; $('error').hidden=false; }
 
-  var rec,chunks=[],streams=[],ctx,raf,t0,paused=false,elapsed=0,tick,mixCtx,blob,url,mime,bytes=0,userStopped=false,saved=true,testStream=null,testRaf=0,testCtx=null;
+  var rec,chunks=[],streams=[],ctx,raf,t0,paused=false,elapsed=0,tick,mixCtx,blob,url,mime,bytes=0,userStopped=false,hitLimit=false,saved=true,testStream=null,testRaf=0,testCtx=null;
 
   // ---- Crash backup: chunks go to IndexedDB in this browser. Nothing leaves the computer. ----
   var DB=null;
@@ -340,7 +350,7 @@ summary{cursor:pointer;font-weight:600}
   idbOpen().then(bkLoad).then(function(b){
     if(!b) return; backup=b; var m=b.meta||{};
     var when=m.started?new Date(m.started).toLocaleString():'an earlier session';
-    $('recinfo').textContent='A recording from '+when+' was not saved. Recover it now, then save it. Starting a new recording will delete it.';
+    $('recinfo').textContent='A recording from '+when+' wasn\'t saved. Recover it now, or it\'s deleted when you record again.';
     $('recover').hidden=false;
   });
   $('recbtn').addEventListener('click',function(){
@@ -391,7 +401,7 @@ summary{cursor:pointer;font-weight:600}
       var an=testCtx.createAnalyser(); an.fftSize=256;
       testCtx.createMediaStreamSource(testStream).connect(an);
       meterLoop(an,$('testlvl'),function(r){testRaf=r});
-      $('micstatus').textContent='Say something. If the bar moves, your mic works. The test stops by itself after 15 seconds.';
+      $('micstatus').textContent='Say something. If the bar moves, your mic works. Stops after 15 seconds.';
       $('micon').hidden=false; $('mictest').textContent='Stop test';
       testTimer=setTimeout(function(){ stopTest(); $('micstatus').textContent='Test finished. Your microphone is off.'; },15000);
     }catch(e){
@@ -474,16 +484,17 @@ summary{cursor:pointer;font-weight:600}
       isPractice=practice;
       if(!practice){ backup=null; $('recover').hidden=true; }
       if(!practice) await bkStart({started:Date.now(),type:rec.mimeType||mime||'video/webm',ext:ext,first:$('first').value,last:$('last').value,what:$('what').value});
-      chunks=[]; bytes=0; elapsed=0; paused=false; userStopped=false;
+      chunks=[]; bytes=0; elapsed=0; paused=false; userStopped=false; hitLimit=false;
       rec.ondataavailable=function(e){ if(e.data&&e.data.size){ chunks.push(e.data); if(!isPractice) bkAdd(e.data); bytes+=e.data.size; $('size').textContent=mb(bytes);
-        if(!isPractice&&bytes>MAX_MB*1048576&&$('sizewarn').hidden){ $('sizewarn').textContent='Your video is over '+MAX_MB+' MB and may be too big to upload. Stop soon if you can.'; $('sizewarn').hidden=false; } } };
+        if(!isPractice&&bytes>MAX_MB*1048576&&$('sizewarn').hidden){ $('sizewarn').textContent='Over '+MAX_MB+' MB. It may be too big to upload, so stop soon.'; $('sizewarn').hidden=false; }
+        checkLimit(); } }; // Also checked here because browsers slow down timers in background tabs.
       finished=false;
       rec.onstop=finish;
       rec.onerror=function(ev){
         // Keep whatever was captured. Stop the recorder, and if it never reports back, finish anyway.
         try{ if(rec.state!=='inactive') rec.stop(); }catch(e){}
         setTimeout(function(){ if(!finished) finish(); },1500);
-        showErr('The recording hit an error and stopped early. Everything captured so far was kept below. ('+((ev&&ev.error&&ev.error.name)||'unknown error')+')');
+        showErr('Something went wrong and recording stopped. What you recorded is below. ('+((ev&&ev.error&&ev.error.name)||'unknown error')+')');
       };
       screen.getVideoTracks()[0].addEventListener('ended',function(){ if(rec&&rec.state!=='inactive') rec.stop(); });
 
@@ -502,18 +513,20 @@ summary{cursor:pointer;font-weight:600}
         pracTimer=setTimeout(function(){ userStopped=true; if(rec.state!=='inactive') rec.stop(); },10000);
       } else { $('pause').disabled=false; $('state').textContent='Recording'; }
       tick=setInterval(function(){
-        if(paused) return;
-        var s=elapsed+(Date.now()-t0)/1000, lim=practice?0:suggested*60, txt=fmt(s);
-        if(lim&&s>=lim){
-          txt+=' (+'+fmt(s-lim)+' over)'; $('timer').classList.add('over');
-          setWarn('timewarn','late','You\'re past the suggested '+suggested+' minute'+(suggested===1?'':'s')+'. Wrap up when you can.');
+        if(paused||checkLimit()) return;
+        var s=recorded(), toStop=limitMin*60-s, lim=practice?0:suggested*60, txt=fmt(s);
+        if(lim&&s>=lim){ txt+=' (+'+fmt(s-lim)+' over)'; $('timer').classList.add('over'); }
+        if(!practice&&toStop<=warnSecs){
+          setWarn('timewarn','late','Recording stops by itself in '+(toStop>60?'about 2 minutes':'less than 1 minute')+'. Wrap up now.');
+        } else if(lim&&s>=lim){
+          setWarn('timewarn','late','You\'re past the suggested '+suggested+' minute'+(suggested===1?'':'s')+'. Recording stops by itself at '+limitMin+' minutes.');
         } else if(lim&&s>=lim*0.8){
           var left=Math.ceil((lim-s)/60);
           setWarn('timewarn','warn','About '+left+' minute'+(left===1?'':'s')+' left.');
         }
         $('timer').textContent=txt;
         // The tab title shows in the taskbar and tab strip while students work in another window.
-        document.title=($('silwarn').hidden?'':'No sound? ')+'\u25CF '+txt+' '+(practice?'Practice':'Recording');
+        document.title=($('silwarn').hidden?'':'No sound? ')+'\u25CF '+txt+' '+(practice?'Practice':toStop<=warnSecs?'Stopping soon':'Recording');
       },250);
       // Silence check uses a timer, not animation frames, so it keeps running while this tab is in the background.
       var sbuf=new Uint8Array(san.fftSize), lastSound=Date.now(), lastSample=Date.now(); silentMs=0;
@@ -523,7 +536,7 @@ summary{cursor:pointer;font-weight:600}
         san.getByteTimeDomainData(sbuf); var peak=0; for(var i=0;i<sbuf.length;i++){ peak=Math.max(peak,Math.abs(sbuf[i]-128)); }
         if(peak>SOUND_LEVEL){ lastSound=now; $('silwarn').hidden=true; } else silentMs+=dt;
         if(now-lastSound>SILENT_SECS*1000&&$('silwarn').hidden){
-          $('silwarn').textContent='No sound from your microphone for '+SILENT_SECS+' seconds. Is it muted? Keep talking through what you are doing.';
+          $('silwarn').textContent='No sound for '+SILENT_SECS+' seconds. Is your mic muted?';
           $('silwarn').hidden=false;
         }
       },500);
@@ -532,6 +545,12 @@ summary{cursor:pointer;font-weight:600}
       $('live').hidden=true; $('setup').hidden=false;
       showErr('Could not start recording: '+(e&&e.message?e.message:e));
     }
+  }
+  function recorded(){ return elapsed+(paused?0:(Date.now()-t0)/1000); }
+  // Hard stop: ends the recording the same way the Stop button does.
+  function checkLimit(){
+    if(isPractice||!rec||rec.state==='inactive'||recorded()<limitMin*60) return false;
+    hitLimit=true; userStopped=true; rec.stop(); return true;
   }
   function setWarn(id,cls,text){ var el=$(id); if(el.textContent!==text){ el.className='msg '+cls; el.textContent=text; } el.hidden=false; }
   function mostlySilent(total){ return total>=8&&silentMs/1000>total*0.6; }
@@ -550,7 +569,7 @@ summary{cursor:pointer;font-weight:600}
   var finished=true;
   function finish(){
     if(finished) return; finished=true;
-    var total=elapsed+(paused?0:(Date.now()-t0)/1000);
+    var total=recorded();
     cleanup();
     if(!chunks.length){ $('live').hidden=true; $('setup').hidden=false; showErr('Nothing was recorded. Please try again.'); return; }
     var quiet=mostlySilent(total);
@@ -558,15 +577,20 @@ summary{cursor:pointer;font-weight:600}
       if(pracUrl) URL.revokeObjectURL(pracUrl);
       pracUrl=URL.createObjectURL(new Blob(chunks,{type:(rec.mimeType||mime||'video/webm').split(';')[0]})); chunks=[];
       $('pracvid').src=pracUrl;
-      $('pracnote').textContent='Your microphone picked up almost no sound. Check that it is not muted, or pick another microphone in step 2.';
+      $('pracnote').textContent='Almost no sound. Check your mic isn\'t muted, or pick another one in step 2.';
       $('pracnote').hidden=!quiet;
       $('live').hidden=true; $('prac').hidden=false;
       return;
     }
-    $('silnote').textContent='Your microphone picked up little or no sound for most of this video. Play it back and make sure you can hear yourself before you upload it.';
+    $('silnote').textContent='Your mic picked up very little sound. Play it back before you upload.';
     $('silnote').hidden=!quiet;
     blob=new Blob(chunks,{type:(rec.mimeType||mime||'video/webm').split(';')[0]});
     showResult('Length about '+fmt(total)+', size '+mb(blob.size)+'.',!userStopped);
+    if(hitLimit){
+      $('limitnote').textContent='Recording stopped at the '+limitMin+'-minute limit. Your video is below.';
+      $('limitnote').hidden=false;
+      document.title='Recording stopped at '+limitMin+' minutes';
+    }
     doSave(); // Save right away so a closed tab can't lose it.
   }
 
@@ -578,10 +602,10 @@ summary{cursor:pointer;font-weight:600}
     $('info').textContent=info;
     $('savedmsg').hidden=true;
     $('live').hidden=true; $('done').hidden=false;
-    $('interrupted').hidden=!interrupted;
+    $('interrupted').hidden=!interrupted; $('limitnote').hidden=true;
     if(ext!=='mp4'){
       $('fmtnote').hidden=false;
-      $('fmtnote').textContent='This browser saved a .webm file instead of .mp4. Canvas usually accepts it, but if your instructor requires MP4, record again in Chrome or Edge.';
+      $('fmtnote').textContent='This is a .webm file, not .mp4. Canvas usually takes it. Need MP4? Record again in Chrome or Edge.';
     } else { $('fmtnote').hidden=true; }
     updName();
   }
@@ -592,14 +616,14 @@ summary{cursor:pointer;font-weight:600}
     var a=document.createElement('a'); a.href=url; a.download=name;
     document.body.appendChild(a); a.click(); a.remove();
     saved=true; bkClear();
-    $('savedmsg').textContent='Saved as '+name+'. Look in your Downloads folder (or wherever your browser saves files). Can\'t find it? Click Save video again.';
+    $('savedmsg').textContent='Saved as '+name+', usually in Downloads. Can\'t find it? Click Save video again.';
     $('savedmsg').hidden=false;
   }
   $('save').addEventListener('click',doSave);
   $('again').addEventListener('click',function(){
     if(!confirm(saved?'Start a new recording? Make sure your saved video plays first.':'This video is not saved yet. Delete it and record again?')) return;
     if(url){URL.revokeObjectURL(url); url=null;}
-    blob=null; chunks=[];
+    blob=null; chunks=[]; document.title=baseTitle;
     $('preview').removeAttribute('src'); $('done').hidden=true; $('setup').hidden=false;
   });
   window.addEventListener('beforeunload',function(e){
